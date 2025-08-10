@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nidalm - Autonomous AI Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#818cf8',
+                        dark: '#0f172a',
+                        light: '#f8fafc'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .agent-message {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        }
+        .user-message {
+            background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+        }
+        .typing-indicator {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .glass-light {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(5px);
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .task-item {
+            transition: all 0.3s ease;
+        }
+        .task-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .task-completed {
+            opacity: 0.7;
+        }
+        .task-pending {
+            border-left: 3px solid #4f46e5;
+        }
+        .task-in-progress {
+            border-left: 3px solid #f59e0b;
+        }
+        .task-done {
+            border-left: 3px solid #10b981;
+        }
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background-color: #4f46e5;
+            border-radius: 3px;
+        }
+        .glow {
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 to-indigo-900 text-gray-100 min-h-screen">
+    <!-- Header -->
+    <header class="glass py-4 px-6 border-b border-gray-700">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 p-2 rounded-lg">
+                    <i class="fas fa-robot text-2xl text-white"></i>
+                </div>
+                <h1 class="text-2xl font-bold">Nidalm<span class="text-indigo-400">AI</span></h1>
+            </div>
+            <div class="flex space-x-4">
+                <button id="resetBtn" class="px-4 py-2 bg-indigo-700 hover:bg-indigo-600 rounded-lg transition flex items-center">
+                    <i class="fas fa-sync mr-2"></i> Reset
+                </button>
+                <button class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition flex items-center">
+                    <i class="fas fa-cog mr-2"></i> Settings
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto py-8 px-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Panel - Agent Info -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fas fa-info-circle mr-2 text-indigo-400"></i> About Nidalm
+                    </h2>
+                    <div class="space-y-4">
+                        <p class="text-gray-300">
+                            Nidalm is an autonomous AI agent designed to execute complex tasks through iterative planning and action execution.
+                        </p>
+                        <div class="bg-gray-800 rounded-lg p-4 mt-4">
+                            <h3 class="font-semibold text-indigo-300 mb-2">Capabilities</h3>
+                            <ul class="space-y-2 text-sm">
+                                <li class="flex items-start">
+                                    <i class="fas fa-check-circle text-green-500 mt-1 mr-2"></i>
+                                    <span>Web research & browsing</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <i class="fas fa-check-circle text-green-500 mt-1 mr-2"></i>
+                                    <span>Code generation & execution</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <i class="fas fa-check-circle text-green-500 mt-1 mr-2"></i>
+                                    <span>Data analysis & visualization</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <i class="fas fa-check-circle text-green-500 mt-1 mr-2"></i>
+                                    <span>File system operations</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Planner Module -->
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fas fa-tasks mr-2 text-indigo-400"></i> Execution Plan
+                    </h2>
+                    <div id="taskList" class="space-y-3 max-h-96 overflow-y-auto scrollbar-thin pr-2">
+                        <!-- Tasks will be dynamically added here -->
+                        <div class="task-item task-pending bg-gray-800 rounded-lg p-3 flex justify-between items-center">
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 rounded-full bg-indigo-500 mr-3"></div>
+                                <span>Initialize task analysis</span>
+                            </div>
+                            <i class="fas fa-clock text-yellow-400"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Knowledge Module -->
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fas fa-lightbulb mr-2 text-indigo-400"></i> Knowledge Base
+                    </h2>
+                    <div class="bg-gray-800 rounded-lg p-4 h-64 overflow-y-auto scrollbar-thin">
+                        <div class="mb-4">
+                            <h3 class="font-semibold text-indigo-300 mb-1">Python Best Practices</h3>
+                            <p class="text-sm text-gray-400">Follow PEP 8 guidelines for code style. Use meaningful variable names and clear docstrings.</p>
+                        </div>
+                        <div class="mb-4">
+                            <h3 class="font-semibold text-indigo-300 mb-1">Data Visualization</h3>
+                            <p class="text-sm text-gray-400">Use matplotlib or seaborn for static charts and plotly for interactive visualizations.</p>
+                        </div>
+                        <div class="mb-4">
+                            <h3 class="font-semibold text-indigo-300 mb-1">Web Scraping</h3>
+                            <p class="text-sm text-gray-400">Respect robots.txt, implement rate limiting and handle dynamic content with selenium.</p>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-indigo-300 mb-1">API Security</h3>
+                            <p class="text-sm text-gray-400">Never store API keys in code. Use environment variables and secure storage solutions.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Panel - Conversation and Web Browser -->
+            <div class="lg:col-span-2 flex flex-col">
+                <!-- Browser Window -->
+                <div class="glass rounded-xl mb-6">
+                    <div class="p-3 bg-gray-800 rounded-t-xl flex items-center">
+                        <div class="flex space-x-2">
+                            <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        </div>
+                        <div class="flex-1 ml-4 bg-gray-700 rounded-full px-4 py-1 text-sm">
+                            <i class="fas fa-search mr-2 text-gray-400"></i>
+                            <span id="browserUrl">https://renewable-energy-data.com/2023-trends</span>
+                        </div>
+                    </div>
+                    <div class="p-4 h-64 overflow-y-auto scrollbar-thin bg-white text-gray-800">
+                        <div class="mb-4">
+                            <h1 class="text-2xl font-bold text-indigo-800">2023 Renewable Energy Trends Report</h1>
+                            <p class="text-sm text-gray-600">Published: January 15, 2024 | Source: Global Energy Analytics</p>
+                        </div>
+
+                        <div class="mb-4">
+                            <h2 class="text-xl font-semibold text-gray-800">Global Growth in Renewable Energy</h2>
+                            <p>In 2023, renewable energy capacity increased by 10.5% globally, with solar leading at 35% growth...</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div class="border rounded p-3">
+                                <h3 class="font-semibold">Solar Power</h3>
+                                <p>Installed capacity: 1,245 GW</p>
+                                <p>Growth: +35%</p>
+                            </div>
+                            <div class="border rounded p-3">
+                                <h3 class="font-semibold">Wind Energy</h3>
+                                <p>Installed capacity: 905 GW</p>
+                                <p>Growth: +18%</p>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <h2 class="text-xl font-semibold text-gray-800">Investment Highlights</h2>
+                            <ul class="list-disc pl-5">
+                                <li>Total renewable energy investment reached $1.7 trillion</li>
+                                <li>Solar attracted 52% of all new investments</li>
+                                <li>Offshore wind projects increased by 25%</li>
+                            </ul>
+                        </div>
+
+                        <div class="border-t pt-3">
+                            <p class="text-sm text-gray-600">Related Articles:</p>
+                            <ul class="list-disc pl-5 text-sm">
+                                <li><a href="#" class="text-indigo-600 hover:underline">Regional Analysis: Europe's Green Transition</a></li>
+                                <li><a href="#" class="text-indigo-600 hover:underline">Technology Breakthroughs in Energy Storage</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Conversation Window -->
+                <div class="glass rounded-xl flex-1 flex flex-col">
+                <div class="glass rounded-xl flex-1 flex flex-col">
+                    <div class="p-4 border-b border-gray-700">
+                        <h2 class="text-xl font-bold flex items-center">
+                            <i class="fas fa-comments mr-2 text-indigo-400"></i> Conversation
+                        </h2>
+                    </div>
+
+                    <div id="chatContainer" class="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin">
+                        <!-- Messages will appear here -->
+                        <div class="message user-message rounded-lg p-4 max-w-3xl ml-auto fade-in">
+                            <div class="font-semibold mb-1">You</div>
+                            <div class="text-white">Create a report on renewable energy trends in 2023 with visualizations</div>
+                        </div>
+
+                        <div class="message agent-message rounded-lg p-4 max-w-3xl fade-in">
+                            <div class="font-semibold mb-1">Nidalm</div>
+                            <div class="text-white">
+                                <p>I've received your request to create a report on renewable energy trends in 2023. I'll begin planning this task now.</p>
+                                <div class="mt-3 p-3 bg-indigo-900 rounded-lg">
+                                    <p class="font-medium">Execution Plan:</p>
+                                    <ol class="list-decimal pl-5 mt-2 space-y-1">
+                                        <li>Gather data on renewable energy trends for 2023</li>
+                                        <li>Process and clean the data for analysis</li>
+                                        <li>Create visualizations using matplotlib</li>
+                                        <li>Compile findings into a comprehensive report</li>
+                                        <li>Generate final report document</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-start">
+                            <div class="bg-gray-800 rounded-lg p-3">
+                                <div class="typing-indicator flex space-x-1">
+                                    <div class="w-2 h-2 rounded-full bg-indigo-400"></div>
+                                    <div class="w-2 h-2 rounded-full bg-indigo-400"></div>
+                                    <div class="w-2 h-2 rounded-full bg-indigo-400"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border-t border-gray-700">
+                        <div class="flex space-x-2">
+                            <input
+                                type="text"
+                                id="userInput"
+                                placeholder="Ask Nidalm to do something..."
+                                class="flex-1 bg-gray-800 text-white rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                disabled
+                            >
+                            <button
+                                id="sendBtn"
+                                class="bg-indigo-600 hover:bg-indigo-700 px-6 rounded-lg transition flex items-center justify-center"
+                                disabled
+                            >
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-400">
+                            Nidalm is currently working. You'll be able to interact when the task is complete.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Memory & State -->
+                <div class="glass rounded-xl p-6 mt-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fas fa-memory mr-2 text-indigo-400"></i> Execution State
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-gray-800 rounded-lg p-4">
+                            <div class="text-indigo-400 font-bold text-lg">Event Stream</div>
+                            <div class="mt-2 h-24 overflow-y-auto scrollbar-thin text-sm">
+                                <div class="mb-1">[USER] Request received</div>
+                                <div class="mb-1">[PLAN] Created execution plan</div>
+                                <div class="mb-1">[SEARCH] Finding data sources</div>
+                                <div class="mb-1">[BROWSE] Scraping energy trends</div>
+                                <div class="mb-1">[CODE] Processing data</div>
+                                <div class="mb-1">[CODE] Creating visualizations</div>
+                            </div>
+                        </div>
+                        <div class="bg-gray-800 rounded-lg p-4">
+                            <div class="text-indigo-400 font-bold text-lg">Files Created</div>
+                            <div class="mt-2 h-24 overflow-y-auto scrollbar-thin text-sm">
+                                <div class="mb-1">renewables_data.csv</div>
+                                <div class="mb-1">energy_trends_2023.png</div>
+                                <div class="mb-1">visualization_code.py</div>
+                                <div class="mb-1">final_report.md</div>
+                            </div>
+                        </div>
+                        <div class="bg-gray-800 rounded-lg p-4">
+                            <div class="text-indigo-400 font-bold text-lg">Knowledge Retrieval</div>
+                            <div class="mt-2 h-24 overflow-y-auto scrollbar-thin text-sm">
+                                <div class="mb-1">Renewable Energy Statistics 2023.pdf</div>
+                                <div class="mb-1">Global Energy Transformation Report</div>
+                                <div class="mb-1">Solar Power Efficiency Analysis</div>
+                                <div class="mb-1">Wind Energy Market Trends 2023</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="glass py-6 px-4 mt-8">
+        <div class="container mx-auto text-center text-gray-400">
+            <p>Nidalm AI Agent - Autonomous Task Execution System</p>
+            <p class="mt-2 text-sm">Based on the Manus AI Agent architecture principles</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const chatContainer = document.getElementById('chatContainer');
+            const userInput = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const resetBtn = document.getElementById('resetBtn');
+
+            const socket = new WebSocket(`ws://${window.location.host}/websocket`);
+
+            socket.onopen = function(event) {
+                console.log("WebSocket is open now.");
+                addMessage('agent', 'Connected to the backend.');
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+            };
+
+            socket.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                addMessage('agent', data.response);
+            };
+
+            socket.onclose = function(event) {
+                console.log("WebSocket is closed now.");
+                addMessage('agent', 'Disconnected from the backend.');
+                userInput.disabled = true;
+                sendBtn.disabled = true;
+            };
+
+            function addMessage(sender, content) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${sender}-message rounded-lg p-4 max-w-3xl fade-in ${sender === 'agent' ? 'ml-0' : 'ml-auto'}`;
+
+                messageDiv.innerHTML = `
+                    <div class="font-semibold mb-1">${sender === 'agent' ? 'Nidalm' : 'You'}</div>
+                    <div class="text-white">${content}</div>
+                `;
+
+                chatContainer.appendChild(messageDiv);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+
+            function sendMessage() {
+                const message = userInput.value.trim();
+                if (message) {
+                    addMessage('user', message);
+                    socket.send(message);
+                    userInput.value = '';
+                }
+            }
+
+            sendBtn.addEventListener('click', sendMessage);
+
+            userInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter' && !sendBtn.disabled) {
+                    sendMessage();
+                }
+            });
+
+            resetBtn.addEventListener('click', function() {
+                // For a real application, you might want to send a reset signal to the backend
+                chatContainer.innerHTML = '';
+                addMessage('agent', 'Chat has been reset.');
+            });
+        });
+    </script>
+</body>
+</html>
